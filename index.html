@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Abstimmungs-App</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: Arial, sans-serif; background: #667eea; min-height: 100vh; padding: 20px; }
@@ -59,9 +60,7 @@
             <div class="link-box" id="linkBoxSetup" class="hidden">
                 <h3>QR-Code und Link fuer Schueler</h3>
                 <div class="qr-and-link">
-                    <div class="qr-container">
-                        <canvas id="qrCanvas" width="200" height="200"></canvas>
-                    </div>
+                    <div class="qr-container" id="qrCanvas"></div>
                     <div class="link-section">
                         <p style="margin-bottom: 10px; font-size: 12px; color: #666;">Oder Link kopieren:</p>
                         <div class="link-display" id="studentLink"></div>
@@ -106,9 +105,7 @@
             <div class="link-box" id="linkBoxLive">
                 <h3>QR-Code und Link fuer Schueler</h3>
                 <div class="qr-and-link">
-                    <div class="qr-container">
-                        <canvas id="qrCanvasLive" width="200" height="200"></canvas>
-                    </div>
+                    <div class="qr-container" id="qrCanvasLive"></div>
                     <div class="link-section">
                         <p style="margin-bottom: 10px; font-size: 12px; color: #666;">Oder Link kopieren:</p>
                         <div class="link-display" id="studentLinkLive"></div>
@@ -321,27 +318,23 @@
         }
 
         function drawQRCode(text, canvasId) {
-            const canvas = document.getElementById(canvasId);
-            if (!canvas) return;
+            const container = document.getElementById(canvasId).parentElement;
             
-            const ctx = canvas.getContext('2d');
-            const size = canvas.width;
-            const moduleCount = 25;
-            const moduleSize = size / moduleCount;
-            
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, size, size);
-            
-            const hash = simpleHash(text);
-            
-            ctx.fillStyle = '#000000';
-            for (let row = 0; row < moduleCount; row++) {
-                for (let col = 0; col < moduleCount; col++) {
-                    if ((row + col + (hash % 7)) % 2 === 0) {
-                        ctx.fillRect(col * moduleSize, row * moduleSize, moduleSize, moduleSize);
-                    }
-                }
+            // Clear any existing QR code
+            const existingQr = container.querySelector('canvas[data-qrcode]');
+            if (existingQr) {
+                existingQr.remove();
             }
+            
+            // Create new QR code
+            new QRCode(container, {
+                text: text,
+                width: 200,
+                height: 200,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
         }
 
         function simpleHash(str) {
