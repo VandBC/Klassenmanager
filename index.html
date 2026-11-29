@@ -103,6 +103,20 @@
         
         <!-- LEHRKRAFT LIVE -->
         <div id="livePanel" class="hidden">
+            <div class="link-box" id="linkBoxLive">
+                <h3>QR-Code und Link fuer Schueler</h3>
+                <div class="qr-and-link">
+                    <div class="qr-container">
+                        <canvas id="qrCanvasLive" width="200" height="200"></canvas>
+                    </div>
+                    <div class="link-section">
+                        <p style="margin-bottom: 10px; font-size: 12px; color: #666;">Oder Link kopieren:</p>
+                        <div class="link-display" id="studentLinkLive"></div>
+                        <button class="copy-btn" onclick="copyLinkLive()">In Zwischenablage kopieren</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="info-box">
                 Frage <span id="questionCounter">0</span> von <span id="questionTotal">0</span>
             </div>
@@ -300,33 +314,51 @@
             const url = baseUrl + '?student=1';
             
             document.getElementById('studentLink').textContent = url;
+            document.getElementById('studentLinkLive').textContent = url;
             drawSimpleQR(url);
             document.getElementById('linkBoxSetup').classList.remove('hidden');
         }
 
         function drawSimpleQR(url) {
             const canvas = document.getElementById('qrCanvas');
-            const ctx = canvas.getContext('2d');
+            const canvasLive = document.getElementById('qrCanvasLive');
             const size = canvas.width;
             const cellSize = 8;
             
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, size, size);
-            
             const hash = url.split('').reduce((h, c) => ((h << 5) - h) + c.charCodeAt(0) | 0, 0);
             
-            ctx.fillStyle = '#000000';
-            for (let i = 0; i < 25; i++) {
-                for (let j = 0; j < 25; j++) {
-                    if (((i + j + (hash >> (i + j) % 16)) % 2) === 0) {
-                        ctx.fillRect(j * cellSize, i * cellSize, cellSize, cellSize);
+            [canvas, canvasLive].forEach(c => {
+                if (!c) return;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, size, size);
+                
+                ctx.fillStyle = '#000000';
+                for (let i = 0; i < 25; i++) {
+                    for (let j = 0; j < 25; j++) {
+                        if (((i + j + (hash >> (i + j) % 16)) % 2) === 0) {
+                            ctx.fillRect(j * cellSize, i * cellSize, cellSize, cellSize);
+                        }
                     }
                 }
-            }
+            });
         }
 
         function copyLink() {
             const link = document.getElementById('studentLink').textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link).then(() => {
+                    alert('Link kopiert!');
+                }).catch(() => {
+                    prompt('Link zum Kopieren:', link);
+                });
+            } else {
+                prompt('Link zum Kopieren:', link);
+            }
+        }
+
+        function copyLinkLive() {
+            const link = document.getElementById('studentLinkLive').textContent;
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(link).then(() => {
                     alert('Link kopiert!');
