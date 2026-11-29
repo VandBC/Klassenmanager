@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abstimmungs-App</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #667eea; min-height: 100vh; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; border-radius: 10px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        h1 { text-align: center; color: #333; margin-bottom: 30px; }
+        .hidden { display: none !important; }
+        button { padding: 10px 20px; margin: 10px 5px; border: none; background: #667eea; color: white; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: bold; }
+        button:hover { background: #5568d3; }
+        button.danger { background: #dc3545; }
+        button.success { background: #28a745; }
+        input, textarea { width: 100%; padding: 10px; margin: 10px 0; border: 2px solid #ddd; border-radius: 5px; font-size: 14px; font-family: Arial, sans-serif; }
+        input:focus, textarea:focus { outline: none; border-color: #667eea; }
+        .section { margin-bottom: 30px; padding-bottom: 20px; border-bottom: 2px solid #eee; }
+        .section h2 { color: #333; margin-bottom: 15px; }
+        .mode-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .mode-btn { padding: 15px; border: 2px solid #ddd; background: white; color: #333; cursor: pointer; }
+        .mode-btn.selected { background: #667eea; color: white; border-color: #667eea; }
+        .student-screen { text-align: center; }
+        .student-screen .question { font-size: 28px; font-weight: bold; color: #333; margin: 30px 0; padding: 20px; background: #f8f9fa; border-left: 5px solid #667eea; }
+        .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin: 30px 0; }
+        .option-btn { padding: 20px; border: 3px solid #ddd; background: white; color: #333; cursor: pointer; }
+        .option-btn:hover { border-color: #667eea; background: #f0f4ff; }
+        .option-btn.voted { background: #667eea; color: white; }
+        .message { font-size: 18px; color: #28a745; font-weight: bold; margin: 20px 0; }
+        .waiting { color: #666; }
+        .qr-code { background: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; }
+        .qr-code h3 { color: #333; margin-bottom: 10px; }
+        .qr-code img { max-width: 250px; border: 2px solid #ddd; padding: 10px; }
+        .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .results-table th, .results-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        .results-table th { background: #667eea; color: white; }
+        code { background: #f0f0f0; padding: 5px 10px; border-radius: 5px; font-size: 12px; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗳️ Abstimmungs-App</h1>
+        
+        <!-- LEHRKRAFT -->
+        <div id="teacherPanel">
+            <div class="section">
+                <h2>📋 Modus</h2>
+                <div class="mode-buttons">
+                    <button class="mode-btn" onclick="selectMode('yesno')">✅ Ja/Nein</button>
+                    <button class="mode-btn" onclick="selectMode('multiple')">🔤 Multiple</button>
+                    <button class="mode-btn" onclick="selectMode('rating')">⭐ Bewertung</button>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>❓ Frage</h2>
+                <textarea id="questionInput" placeholder="Frage eingeben..." style="min-height: 60px;"></textarea>
+                <div id="optionsDiv" class="hidden">
+                    <label>Optionen:</label>
+                    <div id="optionsList"></div>
+                    <button onclick="addOption()">+ Option</button>
+                </div>
+            </div>
+            
+            <div style="text-align: center;">
+                <button class="success" style="font-size: 18px; padding: 15px 40px;" onclick="startVoting()">🚀 START</button>
+                <button class="danger" style="font-size: 18px; padding: 15px 40px;" onclick="endVoting()">❌ ENDE</button>
+            </div>
+        </div>
+        
+        <!-- LIVE PANEL -->
+        <div id="livePanel" class="hidden">
+            <div class="qr-code" id="qrCodeDiv" class="hidden">
+                <h3>📱 QR-Code für Schüler</h3>
+                <img id="qrImage" src="" alt="QR">
+                <p style="margin-top: 10px; font-size: 12px; color: #666;">Oder Link kopieren:</p>
+                <code id="studentLink"></code>
+            </div>
+            
+            <div id="pollQuestion" style="font-size: 24px; font-weight: bold; margin: 20px 0;"></div>
+            
+            <div class="results">
+                <table class="results-table">
+                    <thead><tr><th>Option</th><th>Stimmen</th><th>%</th></tr></thead>
+                    <tbody id="resultsBody"></tbody>
+                </table>
+            </div>
+            
+            <div style="text-align: center;">
+                <button onclick="backToSetup()">⬅️ Zurück</button>
+            </div>
+        </div>
+        
+        <!-- SCHÜLER -->
+        <div id="studentPanel" class="hidden student-screen">
+            <div id="studentQuestion" class="question">Warte...</div>
+            <div id="studentOptions" class="options"></div>
+            <div id="studentMessage" class="message waiting">👆 Klick</div>
+        </div>
+    </div>
+
+    <script>
+        // Session-basiert (funktioniert auch in Google Sites)
+        let mode = null;
+        let isStud = false;
+        let voted = false;
+        let currentSession = null;
+
+        function initPage() {
+            const p = new URLSearchParams(window.location.search);
+            
+            // Dekodiere Session-Daten aus URL
+            const sessionData = p.get('poll');
+            if (sessionData) {
+                try {
+                    currentSession = JSON.parse(atob(sessionData));
+                    isStud = true;
+                } catch (e) {
+                    console.log("Invalid session data");
+                }
+            }
+            
+            if (isStud) {
+                document.getElementById('teacherPanel').classList.add('hidden');
+                document.getElementById('livePanel').classList.add('hidden');
+                document.getElementById('studentPanel').classList.remove('hidden');
+                studentRefresh();
+                setInterval(studentRefresh, 1000);
+            } else {
+                document.getElementById('teacherPanel').classList.remove('hidden');
+                document.getElementById('livePanel').classList.add('hidden');
+                document.getElementById('studentPanel').classList.add('hidden');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initPage);
+        } else {
+            initPage();
+        }
+
+        function selectMode(m) {
+            mode = m;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('selected'));
+            event.target.classList.add('selected');
+            
+            const d = document.getElementById('optionsDiv');
+            if (m === 'yesno' || m === 'rating') {
+                d.classList.add('hidden');
+            } else {
+                d.classList.remove('hidden');
+                document.getElementById('optionsList').innerHTML = '';
+                addOption();
+                addOption();
+            }
+        }
+
+        function addOption() {
+            const l = document.getElementById('optionsList');
+            const d = document.createElement('div');
+            d.innerHTML = '<input type="text" placeholder="Option..." class="opt"><button class="danger" onclick="this.parentElement.remove()" style="width: auto;">🗑️</button>';
+            l.appendChild(d);
+        }
+
+        function startVoting() {
+            const q = document.getElementById('questionInput').value.trim();
+            if (!q) { alert('Frage!'); return; }
+            if (!mode) { alert('Modus!'); return; }
+
+            let opts = [];
+            if (mode === 'yesno') {
+                opts = ['Ja', 'Nein'];
+            } else if (mode === 'rating') {
+                opts = ['⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐'];
+            } else {
+                opts = Array.from(document.querySelectorAll('.opt')).map(x => x.value.trim()).filter(x => x);
+                if (!opts.length) { alert('Optionen!'); return; }
+            }
+
+            const data = { question: q, options: opts, votes: {} };
+            opts.forEach(o => { data.votes[o] = 0; });
+            
+            currentSession = data;
+
+            document.getElementById('teacherPanel').classList.add('hidden');
+            document.getElementById('livePanel').classList.remove('hidden');
+            
+            makeQR();
+            updateRes();
+            setInterval(updateRes, 1000);
+        }
+
+        function makeQR() {
+            const encoded = btoa(JSON.stringify(currentSession));
+            const baseUrl = window.location.href.split('?')[0];
+            const url = baseUrl + '?poll=' + encodeURIComponent(encoded);
+            
+            const img = document.getElementById('qrImage');
+            const link = document.getElementById('studentLink');
+            
+            img.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(url)}`;
+            link.textContent = url;
+            link.style.display = 'block';
+            
+            document.getElementById('qrCodeDiv').classList.remove('hidden');
+        }
+
+        function updateRes() {
+            if (!currentSession) return;
+
+            document.getElementById('pollQuestion').textContent = currentSession.question;
+            
+            const tot = Object.values(currentSession.votes).reduce((a, b) => a + b, 0);
+            const tb = document.getElementById('resultsBody');
+            tb.innerHTML = currentSession.options.map(o => {
+                const v = currentSession.votes[o] || 0;
+                const pc = tot > 0 ? ((v / tot) * 100).toFixed(0) : 0;
+                return `<tr><td>${o}</td><td>${v}</td><td>${pc}%</td></tr>`;
+            }).join('');
+        }
+
+        function backToSetup() {
+            if (confirm('Beenden?')) {
+                currentSession = null;
+                location.href = window.location.href.split('?')[0];
+            }
+        }
+
+        function endVoting() { backToSetup(); }
+
+        // STUDENT
+        function studentRefresh() {
+            if (!currentSession) {
+                document.getElementById('studentQuestion').textContent = '⏳ Warte...';
+                document.getElementById('studentOptions').innerHTML = '';
+                return;
+            }
+
+            const qDiv = document.getElementById('studentQuestion');
+            const oDiv = document.getElementById('studentOptions');
+            const mDiv = document.getElementById('studentMessage');
+
+            qDiv.textContent = currentSession.question;
+            oDiv.innerHTML = currentSession.options.map(o => `<button class="option-btn" onclick="vote('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('');
+            mDiv.textContent = voted ? '✅ OK!' : '👆 Klick';
+        }
+
+        function vote(o) {
+            if (voted || !currentSession) return;
+            
+            currentSession.votes[o] = (currentSession.votes[o] || 0) + 1;
+            voted = true;
+            document.getElementById('studentMessage').textContent = '✅ OK!';
+            
+            // Update URL mit neuen Daten
+            const encoded = btoa(JSON.stringify(currentSession));
+            const baseUrl = window.location.href.split('?')[0];
+            const newUrl = baseUrl + '?poll=' + encodeURIComponent(encoded);
+            window.history.replaceState({}, '', newUrl);
+        }
+    </script>
+</body>
+</html>
