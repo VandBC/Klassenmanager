@@ -24,69 +24,77 @@
         .student-screen { text-align: center; }
         .student-screen .question { font-size: 28px; font-weight: bold; color: #333; margin: 30px 0; padding: 20px; background: #f8f9fa; border-left: 5px solid #667eea; }
         .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin: 30px 0; }
-        .option-btn { padding: 20px; border: 3px solid #ddd; background: white; color: #333; cursor: pointer; }
+        .option-btn { padding: 20px; border: 3px solid #ddd; background: white; color: #333; cursor: pointer; font-size: 16px; }
         .option-btn:hover { border-color: #667eea; background: #f0f4ff; }
-        .option-btn.voted { background: #667eea; color: white; }
-        .message { font-size: 18px; color: #28a745; font-weight: bold; margin: 20px 0; }
-        .waiting { color: #666; }
+        .option-btn.voted { background: #667eea; color: white; border-color: #667eea; }
+        .message { font-size: 18px; color: #28a745; font-weight: bold; margin: 20px 0; padding: 15px; background: #d4edda; border-radius: 5px; }
+        .waiting { color: #666; background: #f8f9fa; }
         .qr-code { background: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; }
         .qr-code h3 { color: #333; margin-bottom: 10px; }
         .qr-code img { max-width: 250px; border: 2px solid #ddd; padding: 10px; }
         .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         .results-table th, .results-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
         .results-table th { background: #667eea; color: white; }
-        .question-item { background: #f8f9fa; padding: 15px; border-radius: 5px; margin: 10px 0; border-left: 4px solid #667eea; display: flex; justify-content: space-between; align-items: center; }
+        .question-item { background: #f8f9fa; padding: 15px; border-radius: 5px; margin: 10px 0; border-left: 4px solid #999; display: flex; justify-content: space-between; align-items: center; }
+        .question-item.pending { border-left-color: #667eea; }
         .question-item.active { background: #d4edda; border-left-color: #28a745; }
+        .question-item.finished { background: #e2e3e5; border-left-color: #666; opacity: 0.7; }
         code { background: #f0f0f0; padding: 5px 10px; border-radius: 5px; font-size: 12px; word-break: break-all; }
+        .info-box { background: #e7f3ff; border-left: 4px solid #667eea; padding: 15px; margin: 15px 0; border-radius: 5px; }
+        .question-counter { font-size: 12px; color: #666; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🗳️ Abstimmungs-App</h1>
+        <h1>Abstimmungs-App</h1>
         
         <!-- LEHRKRAFT SETUP -->
         <div id="teacherSetup">
+            <div class="qr-code" id="qrCodeSetup" class="hidden">
+                <h3>QR-Code fuer alle Fragen</h3>
+                <img id="qrImage" src="" alt="QR">
+                <p style="margin-top: 10px; font-size: 12px; color: #666;">Link:</p>
+                <code id="studentLink"></code>
+            </div>
+
             <div class="section">
-                <h2>📋 Modus</h2>
+                <h2>Modus</h2>
                 <div class="mode-buttons">
-                    <button class="mode-btn" onclick="selectMode('yesno')">✅ Ja/Nein</button>
-                    <button class="mode-btn" onclick="selectMode('multiple')">🔤 Multiple</button>
-                    <button class="mode-btn" onclick="selectMode('rating')">⭐ Bewertung</button>
+                    <button class="mode-btn" onclick="selectMode('yesno')">Ja/Nein</button>
+                    <button class="mode-btn" onclick="selectMode('multiple')">Multiple</button>
+                    <button class="mode-btn" onclick="selectMode('rating')">Bewertung</button>
                 </div>
             </div>
             
             <div class="section">
-                <h2>❓ Frage</h2>
+                <h2>Frage</h2>
                 <textarea id="questionInput" placeholder="Frage eingeben..." style="min-height: 60px;"></textarea>
                 <div id="optionsDiv" class="hidden">
                     <label>Optionen:</label>
                     <div id="optionsList"></div>
                     <button onclick="addOption()">+ Option</button>
                 </div>
-                <button class="success" style="width: 100%; margin-top: 15px;" onclick="addQuestion()">➕ Frage hinzufügen</button>
+                <button class="success" style="width: 100%; margin-top: 15px;" onclick="addQuestion()">Frage hinzufuegen</button>
             </div>
             
             <div id="questionsList" class="hidden">
-                <h3>📌 Warteschlange:</h3>
+                <h3>Fragen-Warteschlange:</h3>
                 <div id="questionsContainer"></div>
             </div>
             
             <div style="text-align: center;">
-                <button class="success" style="font-size: 18px; padding: 15px 40px;" onclick="startFirstQuestion()" id="startBtn" class="hidden">🚀 START</button>
-                <button class="danger" style="font-size: 18px; padding: 15px 40px;" onclick="endSession()">❌ BEENDEN</button>
+                <button class="success" style="font-size: 18px; padding: 15px 40px;" onclick="startFirstQuestion()" id="startBtn" class="hidden">START</button>
+                <button class="danger" style="font-size: 18px; padding: 15px 40px;" onclick="endSession()">BEENDEN</button>
             </div>
         </div>
         
         <!-- LEHRKRAFT LIVE -->
         <div id="livePanel" class="hidden">
-            <div class="qr-code" id="qrCodeDiv" class="hidden">
-                <h3>📱 QR-Code</h3>
-                <img id="qrImage" src="" alt="QR">
-                <p style="margin-top: 10px; font-size: 12px; color: #666;">Link:</p>
-                <code id="studentLink"></code>
+            <div class="info-box">
+                Frage <span id="questionCounter">0</span> von <span id="questionTotal">0</span>
             </div>
-            
-            <div id="pollQuestion" style="font-size: 24px; font-weight: bold; margin: 20px 0;"></div>
+
+            <div id="pollQuestion" style="font-size: 24px; font-weight: bold; margin: 20px 0; padding: 20px; background: #f8f9fa; border-left: 5px solid #667eea; border-radius: 5px;"></div>
             
             <div class="results">
                 <table class="results-table">
@@ -95,27 +103,32 @@
                 </table>
             </div>
             
-            <div style="text-align: center;">
-                <button onclick="nextQuestion()">➡️ Nächste</button>
-                <button onclick="backToSetup()">⬅️ Zurück</button>
+            <div style="text-align: center; margin-top: 30px;">
+                <button id="nextBtn" class="success" style="font-size: 16px; padding: 15px 30px;" onclick="nextQuestion()">Naechste Frage</button>
+                <button class="danger" style="font-size: 16px; padding: 15px 30px;" onclick="backToSetup()">Zurueck zum Setup</button>
             </div>
         </div>
         
-        <!-- SCHÜLER -->
+        <!-- SCHUELER -->
         <div id="studentPanel" class="hidden student-screen">
-            <div id="studentQuestion" class="question">Warte...</div>
+            <div class="info-box" id="studentStatus" style="display: none;">
+                Frage <span id="studentQuestionNum">0</span>
+            </div>
+
+            <div id="studentQuestion" class="question">Warte auf erste Frage...</div>
             <div id="studentOptions" class="options"></div>
-            <div id="studentMessage" class="message waiting">👆 Klick</div>
+            <div id="studentMessage" class="message waiting"></div>
         </div>
     </div>
 
     <script>
-        const KEY = 'poll_data_v2';
+        const KEY = 'poll_data_v3';
         let mode = null;
         let isStud = false;
         let voted = false;
         let questions = [];
         let currentQuestionIdx = -1;
+        let qrGenerated = false;
 
         function initPage() {
             const p = new URLSearchParams(window.location.search);
@@ -126,7 +139,7 @@
                 document.getElementById('livePanel').classList.add('hidden');
                 document.getElementById('studentPanel').classList.remove('hidden');
                 studentRefresh();
-                setInterval(studentRefresh, 1000);
+                setInterval(studentRefresh, 500);
             } else {
                 document.getElementById('teacherSetup').classList.remove('hidden');
                 document.getElementById('livePanel').classList.add('hidden');
@@ -161,26 +174,26 @@
             const d = document.createElement('div');
             d.style.display = 'flex';
             d.style.gap = '10px';
-            d.innerHTML = '<input type="text" placeholder="Option..." class="opt" style="flex:1;"><button class="danger" onclick="this.parentElement.remove()" style="width: auto;">🗑️</button>';
+            d.innerHTML = '<input type="text" placeholder="Option..." class="opt" style="flex:1;"><button class="danger" onclick="this.parentElement.remove()" style="width: auto;">Loeschen</button>';
             l.appendChild(d);
         }
 
         function addQuestion() {
             const q = document.getElementById('questionInput').value.trim();
-            if (!q) { alert('Frage!'); return; }
-            if (!mode) { alert('Modus!'); return; }
+            if (!q) { alert('Frage eingeben!'); return; }
+            if (!mode) { alert('Modus waehlen!'); return; }
 
             let opts = [];
             if (mode === 'yesno') {
                 opts = ['Ja', 'Nein'];
             } else if (mode === 'rating') {
-                opts = ['⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐'];
+                opts = ['1 Stern', '2 Sterne', '3 Sterne', '4 Sterne', '5 Sterne'];
             } else {
                 opts = Array.from(document.querySelectorAll('.opt')).map(x => x.value.trim()).filter(x => x);
-                if (!opts.length) { alert('Optionen!'); return; }
+                if (!opts.length) { alert('Optionen eingeben!'); return; }
             }
 
-            questions.push({ question: q, options: opts, votes: {} });
+            questions.push({ question: q, options: opts, votes: {}, status: 'pending' });
             opts.forEach(o => { questions[questions.length-1].votes[o] = 0; });
             
             updateQuestionsList();
@@ -201,34 +214,62 @@
             list.classList.remove('hidden');
             document.getElementById('startBtn').classList.remove('hidden');
             
-            container.innerHTML = questions.map((q, i) => `
-                <div class="question-item ${currentQuestionIdx === i ? 'active' : ''}">
-                    <div>
-                        <strong>${q.question}</strong>
-                        <div style="font-size: 12px; color: #666;">${q.options.length} Optionen</div>
+            container.innerHTML = questions.map((q, i) => {
+                let statusClass = 'pending';
+                let statusText = 'Ausstehend';
+                if (currentQuestionIdx === i) {
+                    statusClass = 'active';
+                    statusText = 'AKTIV';
+                } else if (currentQuestionIdx > i) {
+                    statusClass = 'finished';
+                    statusText = 'Fertig';
+                }
+                
+                return `
+                    <div class="question-item ${statusClass}">
+                        <div style="text-align: left; flex: 1;">
+                            <strong>${q.question}</strong>
+                            <div class="question-counter">${q.options.length} Optionen | ${statusText}</div>
+                        </div>
+                        <button class="danger" onclick="deleteQuestion(${i})" style="width: auto; ${currentQuestionIdx === i ? 'display:none' : ''}" >Loeschen</button>
                     </div>
-                    <button class="danger" onclick="deleteQuestion(${i})" style="width: auto;">🗑️</button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         function deleteQuestion(i) {
-            if (currentQuestionIdx === i) { alert('Diese Frage läuft!'); return; }
-            questions.splice(i, 1);
-            updateQuestionsList();
+            if (currentQuestionIdx === i) { alert('Diese Frage laeuft noch!'); return; }
+            if (currentQuestionIdx < i) {
+                questions.splice(i, 1);
+                updateQuestionsList();
+            }
         }
 
         function startFirstQuestion() {
+            if (!qrGenerated) {
+                makeQR();
+                qrGenerated = true;
+            }
             startQuestion(0);
         }
 
         function startQuestion(i) {
-            if (i >= questions.length) { alert('Keine Fragen mehr!'); return; }
+            if (i >= questions.length) { 
+                alert('Alle Fragen beendet!'); 
+                return; 
+            }
             
             currentQuestionIdx = i;
+            voted = false;
             const q = questions[i];
             
-            const data = { question: q.question, options: q.options, votes: {} };
+            const data = { 
+                question: q.question, 
+                options: q.options, 
+                votes: {},
+                questionNumber: i + 1,
+                totalQuestions: questions.length
+            };
             q.options.forEach(o => { data.votes[o] = 0; });
             
             localStorage.setItem(KEY, JSON.stringify(data));
@@ -236,19 +277,18 @@
             document.getElementById('teacherSetup').classList.add('hidden');
             document.getElementById('livePanel').classList.remove('hidden');
             
-            makeQR();
+            updateQuestionsList();
             updateRes();
             setInterval(updateRes, 1000);
-            updateQuestionsList();
         }
 
         function makeQR() {
             const baseUrl = window.location.href.split('?')[0];
             const url = baseUrl + '?student=1';
             
-            document.getElementById('qrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(url)}`;
+            document.getElementById('qrImage').src = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' + encodeURIComponent(url);
             document.getElementById('studentLink').textContent = url;
-            document.getElementById('qrCodeDiv').classList.remove('hidden');
+            document.getElementById('qrCodeSetup').classList.remove('hidden');
         }
 
         function updateRes() {
@@ -256,26 +296,40 @@
             if (!data) return;
 
             document.getElementById('pollQuestion').textContent = data.question;
+            document.getElementById('questionCounter').textContent = data.questionNumber || (currentQuestionIdx + 1);
+            document.getElementById('questionTotal').textContent = data.totalQuestions || questions.length;
             
             const tot = Object.values(data.votes).reduce((a, b) => a + b, 0);
             const tb = document.getElementById('resultsBody');
             tb.innerHTML = data.options.map(o => {
                 const v = data.votes[o] || 0;
                 const pc = tot > 0 ? ((v / tot) * 100).toFixed(0) : 0;
-                return `<tr><td>${o}</td><td>${v}</td><td>${pc}%</td></tr>`;
+                return '<tr><td>' + o + '</td><td>' + v + '</td><td>' + pc + '%</td></tr>';
             }).join('');
+
+            if (currentQuestionIdx + 1 >= questions.length) {
+                document.getElementById('nextBtn').textContent = 'Abstimmung beenden';
+            } else {
+                document.getElementById('nextBtn').textContent = 'Naechste Frage';
+            }
         }
 
         function nextQuestion() {
-            startQuestion(currentQuestionIdx + 1);
+            voted = false;
+            if (currentQuestionIdx + 1 >= questions.length) {
+                endSession();
+            } else {
+                startQuestion(currentQuestionIdx + 1);
+            }
         }
 
         function backToSetup() {
-            if (confirm('Beenden?')) {
+            if (confirm('Abstimmung beenden?')) {
                 currentQuestionIdx = -1;
                 localStorage.removeItem(KEY);
                 document.getElementById('teacherSetup').classList.remove('hidden');
                 document.getElementById('livePanel').classList.add('hidden');
+                updateQuestionsList();
             }
         }
 
@@ -289,17 +343,30 @@
             const qDiv = document.getElementById('studentQuestion');
             const oDiv = document.getElementById('studentOptions');
             const mDiv = document.getElementById('studentMessage');
+            const sDiv = document.getElementById('studentStatus');
+            const qNum = document.getElementById('studentQuestionNum');
 
             if (!data) {
-                qDiv.textContent = '⏳ Warte...';
+                qDiv.textContent = 'Warte auf erste Frage...';
                 oDiv.innerHTML = '';
                 mDiv.textContent = '';
+                sDiv.style.display = 'none';
+                voted = false;
                 return;
             }
 
+            sDiv.style.display = 'block';
+            qNum.textContent = data.questionNumber || '?';
+
             qDiv.textContent = data.question;
-            oDiv.innerHTML = data.options.map(o => `<button class="option-btn" onclick="vote('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('');
-            mDiv.textContent = voted ? '✅ OK!' : '👆 Klick';
+            
+            if (voted) {
+                oDiv.innerHTML = '';
+                mDiv.textContent = 'Stimme registriert!';
+            } else {
+                oDiv.innerHTML = data.options.map(o => '<button class="option-btn" onclick="vote(\'' + o.replace(/'/g, "\\'") + '\')">' + o + '</button>').join('');
+                mDiv.textContent = 'Waehle eine Option:';
+            }
         }
 
         function vote(o) {
@@ -310,7 +377,8 @@
             localStorage.setItem(KEY, JSON.stringify(data));
             
             voted = true;
-            document.getElementById('studentMessage').textContent = '✅ OK!';
+            document.getElementById('studentMessage').textContent = 'Stimme registriert!';
+            document.getElementById('studentOptions').innerHTML = '';
         }
     </script>
 </body>
