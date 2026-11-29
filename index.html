@@ -35,6 +35,8 @@
         .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         .results-table th, .results-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
         .results-table th { background: #667eea; color: white; }
+        .question-item { background: #f8f9fa; padding: 15px; border-radius: 5px; margin: 10px 0; border-left: 4px solid #667eea; display: flex; justify-content: space-between; align-items: center; }
+        .question-item.active { background: #d4edda; border-left-color: #28a745; }
         code { background: #f0f0f0; padding: 5px 10px; border-radius: 5px; font-size: 12px; word-break: break-all; }
     </style>
 </head>
@@ -42,8 +44,8 @@
     <div class="container">
         <h1>🗳️ Abstimmungs-App</h1>
         
-        <!-- LEHRKRAFT -->
-        <div id="teacherPanel">
+        <!-- LEHRKRAFT SETUP -->
+        <div id="teacherSetup">
             <div class="section">
                 <h2>📋 Modus</h2>
                 <div class="mode-buttons">
@@ -61,20 +63,26 @@
                     <div id="optionsList"></div>
                     <button onclick="addOption()">+ Option</button>
                 </div>
+                <button class="success" style="width: 100%; margin-top: 15px;" onclick="addQuestion()">➕ Frage hinzufügen</button>
+            </div>
+            
+            <div id="questionsList" class="hidden">
+                <h3>📌 Warteschlange:</h3>
+                <div id="questionsContainer"></div>
             </div>
             
             <div style="text-align: center;">
-                <button class="success" style="font-size: 18px; padding: 15px 40px;" onclick="startVoting()">🚀 START</button>
-                <button class="danger" style="font-size: 18px; padding: 15px 40px;" onclick="endVoting()">❌ ENDE</button>
+                <button class="success" style="font-size: 18px; padding: 15px 40px;" onclick="startFirstQuestion()" id="startBtn" class="hidden">🚀 START</button>
+                <button class="danger" style="font-size: 18px; padding: 15px 40px;" onclick="endSession()">❌ BEENDEN</button>
             </div>
         </div>
         
-        <!-- LIVE PANEL -->
+        <!-- LEHRKRAFT LIVE -->
         <div id="livePanel" class="hidden">
             <div class="qr-code" id="qrCodeDiv" class="hidden">
-                <h3>📱 QR-Code für Schüler</h3>
+                <h3>📱 QR-Code</h3>
                 <img id="qrImage" src="" alt="QR">
-                <p style="margin-top: 10px; font-size: 12px; color: #666;">Oder Link kopieren:</p>
+                <p style="margin-top: 10px; font-size: 12px; color: #666;">Link:</p>
                 <code id="studentLink"></code>
             </div>
             
@@ -88,6 +96,7 @@
             </div>
             
             <div style="text-align: center;">
+                <button onclick="nextQuestion()">➡️ Nächste</button>
                 <button onclick="backToSetup()">⬅️ Zurück</button>
             </div>
         </div>
@@ -101,34 +110,25 @@
     </div>
 
     <script>
-        // Session-basiert (funktioniert auch in Google Sites)
+        const KEY = 'poll_data_v2';
         let mode = null;
         let isStud = false;
         let voted = false;
-        let currentSession = null;
+        let questions = [];
+        let currentQuestionIdx = -1;
 
         function initPage() {
             const p = new URLSearchParams(window.location.search);
-            
-            // Dekodiere Session-Daten aus URL
-            const sessionData = p.get('poll');
-            if (sessionData) {
-                try {
-                    currentSession = JSON.parse(atob(sessionData));
-                    isStud = true;
-                } catch (e) {
-                    console.log("Invalid session data");
-                }
-            }
+            isStud = p.get('student') === '1';
             
             if (isStud) {
-                document.getElementById('teacherPanel').classList.add('hidden');
+                document.getElementById('teacherSetup').classList.add('hidden');
                 document.getElementById('livePanel').classList.add('hidden');
                 document.getElementById('studentPanel').classList.remove('hidden');
                 studentRefresh();
                 setInterval(studentRefresh, 1000);
             } else {
-                document.getElementById('teacherPanel').classList.remove('hidden');
+                document.getElementById('teacherSetup').classList.remove('hidden');
                 document.getElementById('livePanel').classList.add('hidden');
                 document.getElementById('studentPanel').classList.add('hidden');
             }
@@ -159,11 +159,13 @@
         function addOption() {
             const l = document.getElementById('optionsList');
             const d = document.createElement('div');
-            d.innerHTML = '<input type="text" placeholder="Option..." class="opt"><button class="danger" onclick="this.parentElement.remove()" style="width: auto;">🗑️</button>';
+            d.style.display = 'flex';
+            d.style.gap = '10px';
+            d.innerHTML = '<input type="text" placeholder="Option..." class="opt" style="flex:1;"><button class="danger" onclick="this.parentElement.remove()" style="width: auto;">🗑️</button>';
             l.appendChild(d);
         }
 
-        function startVoting() {
+        function addQuestion() {
             const q = document.getElementById('questionInput').value.trim();
             if (!q) { alert('Frage!'); return; }
             if (!mode) { alert('Modus!'); return; }
@@ -178,86 +180,137 @@
                 if (!opts.length) { alert('Optionen!'); return; }
             }
 
-            const data = { question: q, options: opts, votes: {} };
-            opts.forEach(o => { data.votes[o] = 0; });
+            questions.push({ question: q, options: opts, votes: {} });
+            opts.forEach(o => { questions[questions.length-1].votes[o] = 0; });
             
-            currentSession = data;
+            updateQuestionsList();
+            document.getElementById('questionInput').value = '';
+            document.getElementById('optionsList').innerHTML = '';
+        }
 
-            document.getElementById('teacherPanel').classList.add('hidden');
+        function updateQuestionsList() {
+            const list = document.getElementById('questionsList');
+            const container = document.getElementById('questionsContainer');
+            
+            if (questions.length === 0) {
+                list.classList.add('hidden');
+                document.getElementById('startBtn').classList.add('hidden');
+                return;
+            }
+
+            list.classList.remove('hidden');
+            document.getElementById('startBtn').classList.remove('hidden');
+            
+            container.innerHTML = questions.map((q, i) => `
+                <div class="question-item ${currentQuestionIdx === i ? 'active' : ''}">
+                    <div>
+                        <strong>${q.question}</strong>
+                        <div style="font-size: 12px; color: #666;">${q.options.length} Optionen</div>
+                    </div>
+                    <button class="danger" onclick="deleteQuestion(${i})" style="width: auto;">🗑️</button>
+                </div>
+            `).join('');
+        }
+
+        function deleteQuestion(i) {
+            if (currentQuestionIdx === i) { alert('Diese Frage läuft!'); return; }
+            questions.splice(i, 1);
+            updateQuestionsList();
+        }
+
+        function startFirstQuestion() {
+            startQuestion(0);
+        }
+
+        function startQuestion(i) {
+            if (i >= questions.length) { alert('Keine Fragen mehr!'); return; }
+            
+            currentQuestionIdx = i;
+            const q = questions[i];
+            
+            const data = { question: q.question, options: q.options, votes: {} };
+            q.options.forEach(o => { data.votes[o] = 0; });
+            
+            localStorage.setItem(KEY, JSON.stringify(data));
+            
+            document.getElementById('teacherSetup').classList.add('hidden');
             document.getElementById('livePanel').classList.remove('hidden');
             
             makeQR();
             updateRes();
             setInterval(updateRes, 1000);
+            updateQuestionsList();
         }
 
         function makeQR() {
-            const encoded = btoa(JSON.stringify(currentSession));
             const baseUrl = window.location.href.split('?')[0];
-            const url = baseUrl + '?poll=' + encodeURIComponent(encoded);
+            const url = baseUrl + '?student=1';
             
-            const img = document.getElementById('qrImage');
-            const link = document.getElementById('studentLink');
-            
-            img.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(url)}`;
-            link.textContent = url;
-            link.style.display = 'block';
-            
+            document.getElementById('qrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(url)}`;
+            document.getElementById('studentLink').textContent = url;
             document.getElementById('qrCodeDiv').classList.remove('hidden');
         }
 
         function updateRes() {
-            if (!currentSession) return;
+            const data = JSON.parse(localStorage.getItem(KEY) || 'null');
+            if (!data) return;
 
-            document.getElementById('pollQuestion').textContent = currentSession.question;
+            document.getElementById('pollQuestion').textContent = data.question;
             
-            const tot = Object.values(currentSession.votes).reduce((a, b) => a + b, 0);
+            const tot = Object.values(data.votes).reduce((a, b) => a + b, 0);
             const tb = document.getElementById('resultsBody');
-            tb.innerHTML = currentSession.options.map(o => {
-                const v = currentSession.votes[o] || 0;
+            tb.innerHTML = data.options.map(o => {
+                const v = data.votes[o] || 0;
                 const pc = tot > 0 ? ((v / tot) * 100).toFixed(0) : 0;
                 return `<tr><td>${o}</td><td>${v}</td><td>${pc}%</td></tr>`;
             }).join('');
         }
 
+        function nextQuestion() {
+            startQuestion(currentQuestionIdx + 1);
+        }
+
         function backToSetup() {
             if (confirm('Beenden?')) {
-                currentSession = null;
-                location.href = window.location.href.split('?')[0];
+                currentQuestionIdx = -1;
+                localStorage.removeItem(KEY);
+                document.getElementById('teacherSetup').classList.remove('hidden');
+                document.getElementById('livePanel').classList.add('hidden');
             }
         }
 
-        function endVoting() { backToSetup(); }
+        function endSession() {
+            backToSetup();
+        }
 
         // STUDENT
         function studentRefresh() {
-            if (!currentSession) {
-                document.getElementById('studentQuestion').textContent = '⏳ Warte...';
-                document.getElementById('studentOptions').innerHTML = '';
-                return;
-            }
-
+            const data = JSON.parse(localStorage.getItem(KEY) || 'null');
             const qDiv = document.getElementById('studentQuestion');
             const oDiv = document.getElementById('studentOptions');
             const mDiv = document.getElementById('studentMessage');
 
-            qDiv.textContent = currentSession.question;
-            oDiv.innerHTML = currentSession.options.map(o => `<button class="option-btn" onclick="vote('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('');
+            if (!data) {
+                qDiv.textContent = '⏳ Warte...';
+                oDiv.innerHTML = '';
+                mDiv.textContent = '';
+                return;
+            }
+
+            qDiv.textContent = data.question;
+            oDiv.innerHTML = data.options.map(o => `<button class="option-btn" onclick="vote('${o.replace(/'/g, "\\'")}')">${o}</button>`).join('');
             mDiv.textContent = voted ? '✅ OK!' : '👆 Klick';
         }
 
         function vote(o) {
-            if (voted || !currentSession) return;
+            if (voted) return;
             
-            currentSession.votes[o] = (currentSession.votes[o] || 0) + 1;
+            const data = JSON.parse(localStorage.getItem(KEY) || '{}');
+            data.votes[o] = (data.votes[o] || 0) + 1;
+            localStorage.setItem(KEY, JSON.stringify(data));
+            
             voted = true;
             document.getElementById('studentMessage').textContent = '✅ OK!';
-            
-            // Update URL mit neuen Daten
-            const encoded = btoa(JSON.stringify(currentSession));
-            const baseUrl = window.location.href.split('?')[0];
-            const newUrl = baseUrl + '?poll=' + encodeURIComponent(encoded);
-            window.history.replaceState({}, '', newUrl);
         }
     </script>
 </body>
