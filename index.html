@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Abstimmungs-App</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: Arial, sans-serif; background: #667eea; min-height: 100vh; padding: 20px; }
@@ -29,9 +30,9 @@
         .option-btn.voted { background: #667eea; color: white; border-color: #667eea; }
         .message { font-size: 18px; color: #28a745; font-weight: bold; margin: 20px 0; padding: 15px; background: #d4edda; border-radius: 5px; }
         .waiting { color: #666; background: #f8f9fa; }
-        .qr-code { background: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; }
+        .qr-code { background: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; border: 2px solid #ddd; }
         .qr-code h3 { color: #333; margin-bottom: 10px; }
-        .qr-code img { max-width: 250px; border: 2px solid #ddd; padding: 10px; }
+        #qrcode { display: inline-block; padding: 10px; background: white; }
         .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         .results-table th, .results-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
         .results-table th { background: #667eea; color: white; }
@@ -39,7 +40,7 @@
         .question-item.pending { border-left-color: #667eea; }
         .question-item.active { background: #d4edda; border-left-color: #28a745; }
         .question-item.finished { background: #e2e3e5; border-left-color: #666; opacity: 0.7; }
-        code { background: #f0f0f0; padding: 5px 10px; border-radius: 5px; font-size: 12px; word-break: break-all; }
+        code { background: #f0f0f0; padding: 5px 10px; border-radius: 5px; font-size: 12px; word-break: break-all; display: block; margin-top: 10px; }
         .info-box { background: #e7f3ff; border-left: 4px solid #667eea; padding: 15px; margin: 15px 0; border-radius: 5px; }
         .question-counter { font-size: 12px; color: #666; }
     </style>
@@ -52,8 +53,8 @@
         <div id="teacherSetup">
             <div class="qr-code" id="qrCodeSetup" class="hidden">
                 <h3>QR-Code fuer alle Fragen</h3>
-                <img id="qrImage" src="" alt="QR">
-                <p style="margin-top: 10px; font-size: 12px; color: #666;">Link:</p>
+                <div id="qrcode"></div>
+                <p style="margin-top: 15px; font-size: 12px; color: #666;">Link zum Teilen:</p>
                 <code id="studentLink"></code>
             </div>
 
@@ -129,6 +130,7 @@
         let questions = [];
         let currentQuestionIdx = -1;
         let qrGenerated = false;
+        let qrInstance = null;
 
         function initPage() {
             const p = new URLSearchParams(window.location.search);
@@ -286,8 +288,22 @@
             const baseUrl = window.location.href.split('?')[0];
             const url = baseUrl + '?student=1';
             
-            document.getElementById('qrImage').src = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=' + encodeURIComponent(url);
             document.getElementById('studentLink').textContent = url;
+            document.getElementById('qrcode').innerHTML = '';
+            
+            if (typeof QRCode !== 'undefined') {
+                qrInstance = new QRCode(document.getElementById('qrcode'), {
+                    text: url,
+                    width: 250,
+                    height: 250,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            } else {
+                document.getElementById('qrcode').innerHTML = '<p style="color: red;">QR-Code Bibliothek nicht geladen</p>';
+            }
+            
             document.getElementById('qrCodeSetup').classList.remove('hidden');
         }
 
