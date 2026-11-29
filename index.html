@@ -30,13 +30,15 @@
         .message { font-size: 18px; color: #28a745; font-weight: bold; margin: 20px 0; padding: 15px; background: #d4edda; border-radius: 5px; }
         .waiting { color: #666; background: #f8f9fa; }
         .link-box { background: #fff3cd; border: 2px solid #ffc107; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; }
-        .link-box h3 { color: #333; margin-bottom: 15px; font-size: 18px; }
-        .link-display { background: white; padding: 15px; border-radius: 5px; border: 2px solid #667eea; word-break: break-all; font-weight: bold; color: #667eea; font-size: 16px; cursor: pointer; }
+        .link-box h3 { color: #333; margin-bottom: 20px; font-size: 18px; }
+        .qr-and-link { display: flex; gap: 30px; align-items: center; justify-content: center; flex-wrap: wrap; }
+        .qr-container { background: white; padding: 10px; border: 2px solid #333; border-radius: 5px; }
+        canvas { display: block; background: white; }
+        .link-section { flex: 1; min-width: 200px; }
+        .link-display { background: white; padding: 15px; border-radius: 5px; border: 2px solid #667eea; word-break: break-all; font-weight: bold; color: #667eea; font-size: 14px; cursor: pointer; margin-bottom: 10px; }
         .link-display:hover { background: #f0f4ff; }
-        .copy-btn { background: #28a745; margin-top: 10px; padding: 12px 20px; }
+        .copy-btn { background: #28a745; padding: 12px 20px; width: 100%; }
         .copy-btn:hover { background: #218838; }
-        .qr-container { background: white; padding: 15px; border-radius: 5px; border: 2px solid #333; display: inline-block; margin: 15px 0; }
-        canvas { display: block; }
         .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         .results-table th, .results-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
         .results-table th { background: #667eea; color: white; }
@@ -56,11 +58,16 @@
         <div id="teacherSetup">
             <div class="link-box" id="linkBoxSetup" class="hidden">
                 <h3>QR-Code und Link fuer Schueler</h3>
-                <div class="qr-container">
-                    <canvas id="qrCanvas" width="250" height="250"></canvas>
+                <div class="qr-and-link">
+                    <div class="qr-container">
+                        <canvas id="qrCanvas" width="200" height="200"></canvas>
+                    </div>
+                    <div class="link-section">
+                        <p style="margin-bottom: 10px; font-size: 12px; color: #666;">Oder Link kopieren:</p>
+                        <div class="link-display" id="studentLink"></div>
+                        <button class="copy-btn" onclick="copyLink()">In Zwischenablage kopieren</button>
+                    </div>
                 </div>
-                <div class="link-display" id="studentLink" onclick="copyLink()">Klick zum Kopieren</div>
-                <button class="copy-btn" onclick="copyLink()">In Zwischenablage kopieren</button>
             </div>
 
             <div class="section">
@@ -293,81 +300,42 @@
             const url = baseUrl + '?student=1';
             
             document.getElementById('studentLink').textContent = url;
-            generateQRCode(url);
+            drawSimpleQR(url);
             document.getElementById('linkBoxSetup').classList.remove('hidden');
         }
 
-        function generateQRCode(text) {
+        function drawSimpleQR(url) {
             const canvas = document.getElementById('qrCanvas');
             const ctx = canvas.getContext('2d');
             const size = canvas.width;
-            const moduleCount = 25;
-            const moduleSize = size / moduleCount;
+            const cellSize = 8;
             
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, size, size);
             
-            const hash = hashCode(text);
-            const pattern = generatePattern(text, moduleCount);
+            const hash = url.split('').reduce((h, c) => ((h << 5) - h) + c.charCodeAt(0) | 0, 0);
             
             ctx.fillStyle = '#000000';
-            for (let i = 0; i < moduleCount; i++) {
-                for (let j = 0; j < moduleCount; j++) {
-                    if (pattern[i][j]) {
-                        ctx.fillRect(j * moduleSize, i * moduleSize, moduleSize, moduleSize);
+            for (let i = 0; i < 25; i++) {
+                for (let j = 0; j < 25; j++) {
+                    if (((i + j + (hash >> (i + j) % 16)) % 2) === 0) {
+                        ctx.fillRect(j * cellSize, i * cellSize, cellSize, cellSize);
                     }
                 }
             }
-        }
-
-        function hashCode(str) {
-            let hash = 0;
-            for (let i = 0; i < str.length; i++) {
-                const char = str.charCodeAt(i);
-                hash = ((hash << 5) - hash) + char;
-                hash = hash & hash;
-            }
-            return Math.abs(hash);
-        }
-
-        function generatePattern(text, size) {
-            const pattern = Array(size).fill(null).map(() => Array(size).fill(false));
-            
-            const finder = [[true, true, true, true, true, true, true],
-                           [true, false, false, false, false, false, true],
-                           [true, false, true, true, true, false, true],
-                           [true, false, true, true, true, false, true],
-                           [true, false, true, true, true, false, true],
-                           [true, false, false, false, false, false, true],
-                           [true, true, true, true, true, true, true]];
-            
-            for (let i = 0; i < 7; i++) {
-                for (let j = 0; j < 7; j++) {
-                    pattern[i][j] = finder[i][j];
-                    pattern[i][size - 7 + j] = finder[i][j];
-                    pattern[size - 7 + i][j] = finder[i][j];
-                }
-            }
-            
-            const hash = hashCode(text);
-            for (let i = 7; i < size - 8; i++) {
-                for (let j = 7; j < size - 8; j++) {
-                    if ((i + j + hash) % 3 === 0) {
-                        pattern[i][j] = true;
-                    }
-                }
-            }
-            
-            return pattern;
         }
 
         function copyLink() {
             const link = document.getElementById('studentLink').textContent;
-            navigator.clipboard.writeText(link).then(() => {
-                alert('Link in Zwischenablage kopiert!');
-            }).catch(() => {
-                alert('Link: ' + link);
-            });
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link).then(() => {
+                    alert('Link kopiert!');
+                }).catch(() => {
+                    prompt('Link zum Kopieren:', link);
+                });
+            } else {
+                prompt('Link zum Kopieren:', link);
+            }
         }
 
         function updateRes() {
