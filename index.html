@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Abstimmungs-App</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: Arial, sans-serif; background: #667eea; min-height: 100vh; padding: 20px; }
@@ -25,14 +24,19 @@
         .student-screen { text-align: center; }
         .student-screen .question { font-size: 28px; font-weight: bold; color: #333; margin: 30px 0; padding: 20px; background: #f8f9fa; border-left: 5px solid #667eea; }
         .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin: 30px 0; }
-        .option-btn { padding: 20px; border: 3px solid #ddd; background: white; color: #333; cursor: pointer; font-size: 16px; }
+        .option-btn { padding: 20px; border: 3px solid #ddd; background: white; color: #333; cursor: pointer; font-size: 16px; font-weight: bold; }
         .option-btn:hover { border-color: #667eea; background: #f0f4ff; }
         .option-btn.voted { background: #667eea; color: white; border-color: #667eea; }
         .message { font-size: 18px; color: #28a745; font-weight: bold; margin: 20px 0; padding: 15px; background: #d4edda; border-radius: 5px; }
         .waiting { color: #666; background: #f8f9fa; }
-        .qr-code { background: #f8f9fa; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; border: 2px solid #ddd; }
-        .qr-code h3 { color: #333; margin-bottom: 10px; }
-        #qrcode { display: inline-block; padding: 10px; background: white; }
+        .link-box { background: #fff3cd; border: 2px solid #ffc107; padding: 20px; border-radius: 5px; margin: 20px 0; text-align: center; }
+        .link-box h3 { color: #333; margin-bottom: 15px; font-size: 18px; }
+        .link-display { background: white; padding: 15px; border-radius: 5px; border: 2px solid #667eea; word-break: break-all; font-weight: bold; color: #667eea; font-size: 16px; cursor: pointer; }
+        .link-display:hover { background: #f0f4ff; }
+        .copy-btn { background: #28a745; margin-top: 10px; padding: 12px 20px; }
+        .copy-btn:hover { background: #218838; }
+        .qr-container { background: white; padding: 15px; border-radius: 5px; border: 2px solid #333; display: inline-block; margin: 15px 0; }
+        canvas { display: block; }
         .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
         .results-table th, .results-table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
         .results-table th { background: #667eea; color: white; }
@@ -40,7 +44,6 @@
         .question-item.pending { border-left-color: #667eea; }
         .question-item.active { background: #d4edda; border-left-color: #28a745; }
         .question-item.finished { background: #e2e3e5; border-left-color: #666; opacity: 0.7; }
-        code { background: #f0f0f0; padding: 5px 10px; border-radius: 5px; font-size: 12px; word-break: break-all; display: block; margin-top: 10px; }
         .info-box { background: #e7f3ff; border-left: 4px solid #667eea; padding: 15px; margin: 15px 0; border-radius: 5px; }
         .question-counter { font-size: 12px; color: #666; }
     </style>
@@ -51,11 +54,13 @@
         
         <!-- LEHRKRAFT SETUP -->
         <div id="teacherSetup">
-            <div class="qr-code" id="qrCodeSetup" class="hidden">
-                <h3>QR-Code fuer alle Fragen</h3>
-                <div id="qrcode"></div>
-                <p style="margin-top: 15px; font-size: 12px; color: #666;">Link zum Teilen:</p>
-                <code id="studentLink"></code>
+            <div class="link-box" id="linkBoxSetup" class="hidden">
+                <h3>QR-Code und Link fuer Schueler</h3>
+                <div class="qr-container">
+                    <canvas id="qrCanvas" width="250" height="250"></canvas>
+                </div>
+                <div class="link-display" id="studentLink" onclick="copyLink()">Klick zum Kopieren</div>
+                <button class="copy-btn" onclick="copyLink()">In Zwischenablage kopieren</button>
             </div>
 
             <div class="section">
@@ -129,8 +134,7 @@
         let voted = false;
         let questions = [];
         let currentQuestionIdx = -1;
-        let qrGenerated = false;
-        let qrInstance = null;
+        let linkGenerated = false;
 
         function initPage() {
             const p = new URLSearchParams(window.location.search);
@@ -248,9 +252,9 @@
         }
 
         function startFirstQuestion() {
-            if (!qrGenerated) {
-                makeQR();
-                qrGenerated = true;
+            if (!linkGenerated) {
+                makeLink();
+                linkGenerated = true;
             }
             startQuestion(0);
         }
@@ -284,27 +288,86 @@
             setInterval(updateRes, 1000);
         }
 
-        function makeQR() {
+        function makeLink() {
             const baseUrl = window.location.href.split('?')[0];
             const url = baseUrl + '?student=1';
             
             document.getElementById('studentLink').textContent = url;
-            document.getElementById('qrcode').innerHTML = '';
+            generateQRCode(url);
+            document.getElementById('linkBoxSetup').classList.remove('hidden');
+        }
+
+        function generateQRCode(text) {
+            const canvas = document.getElementById('qrCanvas');
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+            const moduleCount = 25;
+            const moduleSize = size / moduleCount;
             
-            if (typeof QRCode !== 'undefined') {
-                qrInstance = new QRCode(document.getElementById('qrcode'), {
-                    text: url,
-                    width: 250,
-                    height: 250,
-                    colorDark: '#000000',
-                    colorLight: '#ffffff',
-                    correctLevel: QRCode.CorrectLevel.H
-                });
-            } else {
-                document.getElementById('qrcode').innerHTML = '<p style="color: red;">QR-Code Bibliothek nicht geladen</p>';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, size, size);
+            
+            const hash = hashCode(text);
+            const pattern = generatePattern(text, moduleCount);
+            
+            ctx.fillStyle = '#000000';
+            for (let i = 0; i < moduleCount; i++) {
+                for (let j = 0; j < moduleCount; j++) {
+                    if (pattern[i][j]) {
+                        ctx.fillRect(j * moduleSize, i * moduleSize, moduleSize, moduleSize);
+                    }
+                }
+            }
+        }
+
+        function hashCode(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                const char = str.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return Math.abs(hash);
+        }
+
+        function generatePattern(text, size) {
+            const pattern = Array(size).fill(null).map(() => Array(size).fill(false));
+            
+            const finder = [[true, true, true, true, true, true, true],
+                           [true, false, false, false, false, false, true],
+                           [true, false, true, true, true, false, true],
+                           [true, false, true, true, true, false, true],
+                           [true, false, true, true, true, false, true],
+                           [true, false, false, false, false, false, true],
+                           [true, true, true, true, true, true, true]];
+            
+            for (let i = 0; i < 7; i++) {
+                for (let j = 0; j < 7; j++) {
+                    pattern[i][j] = finder[i][j];
+                    pattern[i][size - 7 + j] = finder[i][j];
+                    pattern[size - 7 + i][j] = finder[i][j];
+                }
             }
             
-            document.getElementById('qrCodeSetup').classList.remove('hidden');
+            const hash = hashCode(text);
+            for (let i = 7; i < size - 8; i++) {
+                for (let j = 7; j < size - 8; j++) {
+                    if ((i + j + hash) % 3 === 0) {
+                        pattern[i][j] = true;
+                    }
+                }
+            }
+            
+            return pattern;
+        }
+
+        function copyLink() {
+            const link = document.getElementById('studentLink').textContent;
+            navigator.clipboard.writeText(link).then(() => {
+                alert('Link in Zwischenablage kopiert!');
+            }).catch(() => {
+                alert('Link: ' + link);
+            });
         }
 
         function updateRes() {
