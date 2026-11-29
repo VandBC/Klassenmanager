@@ -1,6 +1,4 @@
 {
-  "buildCommand": "",
-  "outputDirectory": ".",
-  "installCommand": "",
-  "framework": "html"
+  "buildCommand": "exit 0",
+  "outputDirectory": "."
 }
